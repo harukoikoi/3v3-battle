@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3v3 Battle</title>
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #111;
+}
+
+canvas {
+    display: block;
+}
+
+#info {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: white;
+    font-family: Arial;
+    font-size: 18px;
+    z-index: 10;
+}
+</style>
+</head>
+
+<body>
+
+<div id="info">3v3 Battle</div>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+class Player {
+    constructor(x, y, team) {
+        this.x = x;
+        this.y = y;
+        this.team = team;
+
+        this.hp = 180;
+        this.maxHp = 180;
+
+        this.radius = 20;
+        this.speed = 1.8;
+
+        this.attack = 10;
+        this.attackRange = 45;
+        this.attackCooldown = 0;
+    }
+
+    update(players) {
+        if (this.hp <= 0) return;
+
+        const enemies = players.filter(
+            p => p.team !== this.team && p.hp > 0
+        );
+
+        if (enemies.length === 0) return;
+
+        let target = enemies[0];
+        let minDist = Infinity;
+
+        for (const enemy of enemies) {
+            const dx = enemy.x - this.x;
+            const dy = enemy.y - this.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist < minDist) {
+                minDist = dist;
+                target = enemy;
+            }
+        }
+
+        const dx = target.x - this.x;
+        const dy = target.y - this.y;
+        const len = Math.sqrt(dx * dx + dy * dy);
+
+        // 移動
+        if (len > this.attackRange) {
+            this.x += (dx / len) * this.speed;
+            this.y += (dy / len) * this.speed;
+        }
+
+        // クールダウン
+        if (this.attackCooldown > 0) {
+            this.attackCooldown--;
+        }
+
+        // 攻撃
+        if (len < this.attackRange && this.attackCooldown <= 0) {
+            target.hp -= this.attack;
+
+            if (target.hp < 0) target.hp = 0;
+
+            this.attackCooldown = 30;
+        }
+    }
+
+    draw(ctx) {
+        if (this.hp <= 0) return;
+
+        // ネオン
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = this.team === "red" ? "#ff4444" : "#44aaff";
+
+        // 本体
+        ctx.fillStyle = this.team === "red" ? "#ff4444" : "#44aaff";
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // HPバー背景
+        ctx.fillStyle = "#222";
+        ctx.fillRect(this.x - 20, this.y - 35, 40, 6);
+
+        // HPバー
+        ctx.fillStyle = "#00ff88";
+        ctx.fillRect(
+            this.x - 20,
+            this.y - 35,
+            40 * (this.hp / this.maxHp),
+            6
+        );
+    }
+}
+
+const players = [];
+
+// 赤チーム
+players.push(new Player(120, 150, "red"));
+players.push(new Player(120, 300, "red"));
+players.push(new Player(120, 450, "red"));
+
+// 青チーム
+players.push(new Player(canvas.width - 120, 150, "blue"));
+players.push(new Player(canvas.width - 120, 300, "blue"));
+players.push(new Player(canvas.width - 120, 450, "blue"));
+
+function update() {
+    for (const p of players) {
+        p.update(players);
+    }
+
+    // 勝敗判定
+    const redAlive = players.some(p => p.team === "red" && p.hp > 0);
+    const blueAlive = players.some(p => p.team === "blue" && p.hp > 0);
+
+    if (!redAlive) {
+        document.getElementById("info").textContent = "BLUE TEAM WIN!";
+    }
+
+    if (!blueAlive) {
+        document.getElementById("info").textContent = "RED TEAM WIN!";
+    }
+}
+
+function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    g.addColorStop(0, "#111");
+    g.addColorStop(1, "#1a1a2e");
+
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // グリッド
+    ctx.strokeStyle = "rgba(255,255,255,0.05)";
+    ctx.lineWidth = 1;
+
+    for (let x = 0; x < canvas.width; x += 50) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+    }
+
+    for (let y = 0; y < canvas.height; y += 50) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+    }
+}
+
+function draw() {
+    drawBackground();
+
+    for (const p of players) {
+        p.draw(ctx);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
